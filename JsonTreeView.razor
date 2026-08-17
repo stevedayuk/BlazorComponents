@@ -1,0 +1,90 @@
+@*
+    JsonTreeView - renders arbitrary JSON as a collapsible, syntax-highlighted tree.
+
+    No external packages required: uses System.Text.Json for parsing and native
+    <details>/<summary> elements for expand/collapse, so the tree itself renders
+    and works (native browser toggle) even under Static SSR.
+
+    The "Expand all" / "Collapse all" buttons use @onclick, so they require an
+    interactive render mode (Server, WebAssembly, or Auto). If you're using this
+    purely under Static SSR, set ShowControls="false".
+
+    Usage:
+        <JsonTreeView Json="@rawJsonString" />
+        <JsonTreeView Element="@myJsonElement" InitialExpandDepth="2" />
+*@
+@using System.Text.Json
+
+<div class="json-tree-view">
+    @if (_error is not null)
+    {
+        <div class="json-tree-error">Invalid JSON: @_error</div>
+    }
+    else if (_root is not null)
+    {
+        @if (ShowControls)
+        {
+            <div class="json-tree-controls">
+                <button type="button" class="json-tree-btn" @onclick="ExpandAll">Expand all</button>
+                <button type="button" class="json-tree-btn" @onclick="CollapseAll">Collapse all</button>
+            </div>
+        }
+        <JsonTreeNode @key="_treeKey" Value="_root.Value" Depth="0" InitialExpandDepth="_effectiveExpandDepth" />
+    }
+</div>
+
+@code {
+    /// <summary>Raw JSON text to render. Ignored if <see cref="Element"/> is set.</summary>
+    [Parameter] public string? Json { get; set; }
+
+    /// <summary>An already-parsed JsonElement (e.g. from HttpClient.GetFromJsonAsync&lt;JsonElement&gt;()).</summary>
+    [Parameter] public JsonElement? Element { get; set; }
+
+    /// <summary>How many levels deep to auto-expand on first render. Default 1 (top level open, nested closed).</summary>
+    [Parameter] public int InitialExpandDepth { get; set; } = 1;
+
+    /// <summary>Whether to show the Expand all / Collapse all buttons. Requires an interactive render mode.</summary>
+    [Parameter] public bool ShowControls { get; set; } = true;
+
+    private JsonElement? _root;
+    private string? _error;
+    private int _effectiveExpandDepth;
+    private object _treeKey = new();
+
+    protected override void OnParametersSet()
+    {
+        _error = null;
+        _root = null;
+
+        if (Element is not null)
+        {
+            _root = Element;
+        }
+        else if (!string.IsNullOrWhiteSpace(Json))
+        {
+            try
+            {
+                using var doc = JsonDocument.Parse(Json);
+                _root = doc.RootElement.Clone(); // clone so it outlives the JsonDocument
+            }
+            catch (JsonException ex)
+            {
+                _error = ex.Message;
+            }
+        }
+
+        _effectiveExpandDepth = InitialExpandDepth;
+    }
+
+    private void ExpandAll()
+    {
+        _effectiveExpandDepth = int.MaxValue;
+        _treeKey = new object(); // forces a fresh subtree so every <details open> re-evaluates
+    }
+
+    private void CollapseAll()
+    {
+        _effectiveExpandDepth = 0;
+        _treeKey = new object();
+    }
+}

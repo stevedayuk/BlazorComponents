@@ -1,0 +1,92 @@
+@using System.Text.Json
+@using System.Linq
+
+@switch (Value.ValueKind)
+{
+    case JsonValueKind.Object:
+        {
+            var properties = Value.EnumerateObject().ToList();
+            if (properties.Count == 0)
+            {
+                <div class="json-node">
+                    <JsonKeyLabel Name="@Name" />
+                    <span class="json-punctuation">{ }</span>
+                </div>
+            }
+            else
+            {
+                <details class="json-node json-node-branch" open="@(Depth < InitialExpandDepth)">
+                    <summary>
+                        <JsonKeyLabel Name="@Name" />
+                        <span class="json-punctuation">{</span>
+                        <span class="json-count">@properties.Count @(properties.Count == 1 ? "property" : "properties")</span>
+                        <span class="json-punctuation json-summary-close">}</span>
+                    </summary>
+                    <div class="json-children">
+                        @foreach (var prop in properties)
+                        {
+                            <JsonTreeNode Name="@prop.Name" Value="prop.Value" Depth="Depth + 1" InitialExpandDepth="InitialExpandDepth" />
+                        }
+                    </div>
+                    <span class="json-punctuation json-closing">}</span>
+                </details>
+            }
+            break;
+        }
+    case JsonValueKind.Array:
+        {
+            var items = Value.EnumerateArray().ToList();
+            if (items.Count == 0)
+            {
+                <div class="json-node">
+                    <JsonKeyLabel Name="@Name" />
+                    <span class="json-punctuation">[ ]</span>
+                </div>
+            }
+            else
+            {
+                <details class="json-node json-node-branch" open="@(Depth < InitialExpandDepth)">
+                    <summary>
+                        <JsonKeyLabel Name="@Name" />
+                        <span class="json-punctuation">[</span>
+                        <span class="json-count">@items.Count @(items.Count == 1 ? "item" : "items")</span>
+                        <span class="json-punctuation json-summary-close">]</span>
+                    </summary>
+                    <div class="json-children">
+                        @for (var i = 0; i < items.Count; i++)
+                        {
+                            <JsonTreeNode Name="@($"[{i}]")" Value="items[i]" Depth="Depth + 1" InitialExpandDepth="InitialExpandDepth" />
+                        }
+                    </div>
+                    <span class="json-punctuation json-closing">]</span>
+                </details>
+            }
+            break;
+        }
+    default:
+        <div class="json-node json-node-leaf">
+            <JsonKeyLabel Name="@Name" />
+            <span class="@LeafCssClass">@Value.GetRawText()</span>
+        </div>
+        break;
+}
+
+@code {
+    /// <summary>Property name (for object members) or "[index]" (for array items). Null for the root.</summary>
+    [Parameter] public string? Name { get; set; }
+
+    [Parameter, EditorRequired] public JsonElement Value { get; set; }
+
+    [Parameter] public int Depth { get; set; }
+
+    [Parameter] public int InitialExpandDepth { get; set; } = 1;
+
+    private string LeafCssClass => Value.ValueKind switch
+    {
+        JsonValueKind.String => "json-value json-string",
+        JsonValueKind.Number => "json-value json-number",
+        JsonValueKind.True or JsonValueKind.False => "json-value json-boolean",
+        JsonValueKind.Null => "json-value json-null",
+        _ => "json-value"
+    };
+}

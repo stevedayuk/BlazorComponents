@@ -1,0 +1,18 @@
+@using System.Text.Json
+
+@if (DisplayKey is not null)
+{
+    <span class="json-key">@DisplayKey</span><span class="json-colon">@(IsIndex ? "" : ":")</span>
+}
+
+@code {
+    [Parameter] public string? Name { get; set; }
+
+    private bool IsIndex => !string.IsNullOrEmpty(Name) && Name![0] == '[';
+
+    // Serializing the name gives us a correctly quoted + escaped JSON string
+    // (handles embedded quotes, backslashes, etc.) without hand-rolling escaping.
+    private string? DisplayKey => string.IsNullOrEmpty(Name)
+        ? null
+        : (IsIndex ? Name : JsonSerializer.Serialize(Name));
+}
